@@ -107,7 +107,7 @@ enum AppStoreScreenshotPrefetch {
 	private static var prefetcher: ImagePrefetcher?
 	private static var lastKey = ""
 
-	static func warm(_ items: [AppStoreAppItem], apps: Int = 6, perApp: Int = 3) {
+	static func warm(_ items: [AppStoreAppItem], apps: Int = 8, perApp: Int = 3) {
 		let urls = items.prefix(apps).flatMap { $0.screenshots.prefix(perApp) }
 		let key = urls.map(\.absoluteString).joined(separator: "|")
 		guard !urls.isEmpty, key != lastKey else { return }

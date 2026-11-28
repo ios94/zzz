@@ -744,6 +744,8 @@ final class AppStoreCacheManager: ObservableObject {
     var sourceCategories: [ASRepository.CatalogCategory] { catalog.sourceCategories }
     var hasLoadedCatalog: Bool { !catalog.allCombinedItems.isEmpty || finishedInitialLoad }
     @Published private(set) var isRefreshing = false
+    /// false until the newest catalog arrived (or 6 s passed), so Today never flashes last session's apps first.
+    @Published private(set) var hasFreshCatalog = false
     @Published private(set) var isPreparing = false
     @Published private(set) var catalogErrorMessage: String? = nil
     @Published private(set) var catalogRevision: UInt64 = 0
@@ -861,6 +863,10 @@ final class AppStoreCacheManager: ObservableObject {
         }
         if let snapshot = Self.buildSnapshot(snapshot: preview, previousItems: []) { catalog = snapshot }
         loadInstantDiskSnapshot()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            self?.hasFreshCatalog = true
+        }
     }
 
     private func loadInstantDiskSnapshot() {
@@ -995,6 +1001,7 @@ final class AppStoreCacheManager: ObservableObject {
                 else { failures += 1 }
             }
         }
+        if successes > 0 { hasFreshCatalog = true }
         catalogErrorMessage = failures > 0 ? AshteL10n.t("تعذّر تحديث أحد المصادر. سنعيد المحاولة تلقائيًا؛ المحتوى المحفوظ متاح.") : nil
         return successes > 0 && failures == 0
     }
@@ -2084,10 +2091,12 @@ struct AppStoreTodayView: View {
                         AppStoreAccountAppIconButton { showSettingsSheet = true }
                     }.padding(.top, 12).zIndex(10)
 
-                    ForEach(cache.primaryEditorialNews) { instruction in
-                        XSignAnnouncementCard(instruction: instruction)
+                    if cache.hasFreshCatalog {
+                        ForEach(cache.primaryEditorialNews) { instruction in
+                            XSignAnnouncementCard(instruction: instruction)
+                        }
                     }
-                    if let featured = todayApps.first {
+                    if cache.hasFreshCatalog, let featured = todayApps.first {
                         XSignTodayFeatureCard(item: featured, sourceName: cache.sourceName)
                         let compact = Array(todayApps.dropFirst().prefix(2))
                         if !compact.isEmpty {
@@ -2109,7 +2118,7 @@ struct AppStoreTodayView: View {
                             Text(cache.sourceName).font(.footnote.weight(.semibold))
                         }.foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.top, 4)
                     } else {
-                        AppStore2026EmptyState(isLoading: cache.isRefreshing || cache.isPreparing,
+                        AppStore2026EmptyState(isLoading: !cache.hasFreshCatalog || cache.isRefreshing || cache.isPreparing,
                             emptyMessage: cache.catalogErrorMessage ?? AshteL10n.t("لا توجد تطبيقات في المصدر حتى الآن."),
                             retry: { Task { await cache.forceRefresh(sources: sources, viewModel: viewModel) } })
                     }
