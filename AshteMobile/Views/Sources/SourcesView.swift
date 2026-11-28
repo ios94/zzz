@@ -2157,10 +2157,14 @@ struct XSignTodayFeatureCard: View {
                 ZStack(alignment: .bottomLeading) {
                     LinearGradient(colors: [.init(red: 0.01, green: 0.10, blue: 0.25), .init(red: 0.02, green: 0.28, blue: 0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
                     if let artwork = item.screenshots.first {
-                        LazyImage(url: artwork) { state in
-                            if let image = state.image { image.resizable().scaledToFill().opacity(0.5) }
-                        }.processors([.resize(size: CGSize(width: 700, height: 700))])
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // The image sits in an overlay of a flexible clear view: a wide screenshot can no longer
+                        // stretch the card past the screen edge (the card takes only the width it is offered).
+                        Color.clear
+                            .overlay {
+                                LazyImage(url: artwork) { state in
+                                    if let image = state.image { image.resizable().scaledToFill().opacity(0.5) }
+                                }.processors([.resize(size: CGSize(width: 700, height: 700))])
+                            }
                             .clipped()
                             .allowsHitTesting(false)
                     } else {
@@ -3684,15 +3688,17 @@ struct AppStore2026FeaturedBanner: View {
 				endPoint: .bottomLeading
 			)
 			if let shot {
-				LazyImage(url: shot) { state in
-					if let image = state.image {
-						image.resizable().scaledToFill()
+				Color.clear
+					.overlay {
+						LazyImage(url: shot) { state in
+							if let image = state.image {
+								image.resizable().scaledToFill()
+							}
+						}
+						.processors([.resize(size: CGSize(width: 700, height: 400))])
 					}
-				}
-				.processors([.resize(size: CGSize(width: 700, height: 400))])
-				.frame(maxWidth: .infinity, maxHeight: .infinity)
-				.clipped()
-				.allowsHitTesting(false)
+					.clipped()
+					.allowsHitTesting(false)
 			} else {
 				// No screenshot in the source: blurred icon backdrop + tilted icon.
 				AppStoreIconView(url: item.app.iconURL, bundleID: item.app.id, appName: item.app.currentName, size: 220)
